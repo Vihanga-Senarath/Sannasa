@@ -46,6 +46,7 @@
 ## Repository Structure
 
 - `contracts/midnight/` - Midnight Compact smart contract (`id_commitment.compact`) for private witness verification and selective disclosure, plus deterministic witness fixture tests.
+- `packages/core/src/types.ts` - Shared domain types, enums, and `DomainError` definitions.
 - `packages/core/src/canonical.ts` - Canonical credential serialization and SHA-256 `payload_hash` computation.
 - `packages/core/src/merkle.ts` - Deterministic binary Merkle tree construction and proof generation/verification.
 - `packages/core/src/artifact-qr.ts` - Signed JSON/PDF credential bundle generation, `https://verify.sannasa.lk/c/<cert_id>` QR/URL metadata, and artifact URI helpers.
@@ -53,7 +54,9 @@
 - `packages/core/src/identity-commitment.ts` - Sri Lankan old (9-digit + V/X) and new (12-digit) NIC and Passport validation/normalization, plus domain-separated salted `id_commitment` derivation.
 - `packages/core/src/identity-vault.ts` - `subject_uuid` provisioning, KMS/Vault AES-256-GCM envelope encryption, blind indexing, and multi-identifier linking.
 - `packages/core/src/governance-service.ts` - Clerk vs. Registrar RBAC, Tier 1 (`STATE` / `ACCREDITED`) vs. Tier 2 (`COMMUNITY`) issuer boundaries, Maker-Checker batch state machine (`DRAFT` -> `APPROVED` -> `ANCHORED`), certificate immutability guards, `REVOKED` + `superseded_by_cert_id` re-issuance, and append-only `audit_logs`.
-- `packages/core/src/governance-persistence.ts` - PostgreSQL repository and HTTP error/action dispatcher for governance batches, certificates, and audit logs.
+- `packages/core/src/governance-persistence.ts` - PostgreSQL persistence (`PostgresGovernanceRepository`) for governance batches, certificates, and audit logs.
+- `packages/core/src/governance-controller.ts` - Request orchestration and HTTP error/action mapping (`GovernanceApiController`).
+- `packages/core/src/index.ts` - Public barrel exports for `packages/core`.
 - `packages/core/test/` - Deterministic unit tests for canonicalization, Merkle proofs, artifacts/QR bundles, public verification, identity commitments, envelope-encrypted vault operations, and RBAC/Maker-Checker/revocation invariants.
 - `packages/midnight-client/` - Lace (`window.midnight.mnLace`), `@meshsdk/midnight-setup`, and Midnight.js client wrapper with user consent checks, deterministic offline mock adapter, and proof-server integration tests.
 - `packages/cardano-anchor/` - Cardano trust anchor client, MeshJS and Lucid Evolution adapters, domain-separated Merkle proof checks, issuer key validity windows, batch root anchoring, and revocation checks.
@@ -68,6 +71,8 @@
 ## Development & Test-Driven Workflow
 
 This project follows test-driven development (TDD): write unit tests and edge-case assertions first using deterministic fixtures and fixed clocks/inputs without hitting live external networks during unit runs, then implement the minimal code to pass them.
+
+> **Current Runtime Status:** There is no runnable web app server (`apps/web`) launched in the repository yet; workflows are currently developed and verified via Docker services, `npx tsc`, and `node --test`.
 
 ### Local Services with Docker
 
