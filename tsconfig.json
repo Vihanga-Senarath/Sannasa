@@ -14,6 +14,8 @@
   "include": [
     "packages/core/src/**/*",
     "packages/core/test/**/*",
+    "packages/midnight-client/**/*",
+    "packages/midnight-client/test/**/*",
     "infra/db/**/*.ts",
     "infra/ci/**/*.ts",
     "contracts/midnight/test/**/*.ts"

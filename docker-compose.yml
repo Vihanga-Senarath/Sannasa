@@ -54,12 +54,25 @@ services:
     image: ${MIDNIGHT_PROOF_SERVER_IMAGE:-midnightnetwork/proof-server:latest}
     container_name: sannasa-proof-server
     profiles: ["zk"]
+    command: ["midnight-proof-server", "--network", "undeployed"]
+    environment:
+      RUST_LOG: ${MIDNIGHT_PROOF_SERVER_LOG_LEVEL:-info,midnight_proof_server=info}
     ports:
       - "${MIDNIGHT_PROOF_SERVER_PORT:-6300}:6300"
     deploy:
       resources:
         limits:
-          memory: 4g
+          cpus: "${MIDNIGHT_PROOF_SERVER_CPUS:-2.0}"
+          memory: "${MIDNIGHT_PROOF_SERVER_MEMORY:-4g}"
+        reservations:
+          memory: "${MIDNIGHT_PROOF_SERVER_MEM_RESERVATION:-1g}"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:6300/version || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
 
 volumes:
   sannasa_pgdata:
