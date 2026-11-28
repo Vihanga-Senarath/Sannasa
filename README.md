@@ -6,18 +6,18 @@
 
 ## Core Architectural Invariants
 
-* **No Raw PII On-Chain or in Public Responses**
-  * Raw NIC numbers, Passport numbers, citizen names, dates of birth, and full credential payloads are never stored on Cardano, Midnight's public ledger state, QR payloads, or public verification responses.
-* **Midnight as ZK Witness & Selective Disclosure Layer**
-  * Compact circuits (`compactc`) verify private witness knowledge (such as a normalized identifier and `subject_secret_salt` matching `id_commitment`) and expose only explicitly permitted `disclose()` outputs.
-* **Immutable Internal Subject ID (`subject_uuid`)**
-  * Primary identity records bind to an internal `subject_uuid` rather than a NIC or Passport number, supporting transitions across old 9-digit NICs, new 12-digit NICs, and renewed passports.
-* **Two-Tier Issuer Governance & Maker-Checker**
-  * Separates Tier 1 (`STATE` / `ACCREDITED`) institutions from Tier 2 (`COMMUNITY`) issuers and enforces Maker-Checker batch states (`DRAFT` -> `APPROVED` -> `ANCHORED`).
-* **Certificate Immutability & Revocation Semantics**
-  * Issued credentials are never mutated in place; corrections follow a revoke and re-issue flow (`ACTIVE` -> `REVOKED` with `revocation_reason` and `superseded_by_cert_id`).
-* **Key Validity Windows & Append-Only Audit Logs**
-  * Signing keys are checked against `valid_from`, `valid_to`, and `revoked_at` timestamps, and `audit_logs` enforces append-only semantics via database triggers.
+- **No Raw PII On-Chain or in Public Responses**
+  - Raw NIC numbers, Passport numbers, citizen names, dates of birth, and full credential payloads are never stored on Cardano, Midnight's public ledger state, QR payloads, or public verification responses.
+- **Midnight as ZK Witness & Selective Disclosure Layer**
+  - Compact circuits (`compactc`) verify private witness knowledge (such as a normalized identifier and `subject_secret_salt` matching `id_commitment`) and expose only explicitly permitted `disclose()` outputs.
+- **Immutable Internal Subject ID (`subject_uuid`)**
+  - Primary identity records bind to an internal `subject_uuid` rather than a NIC or Passport number, supporting transitions across old 9-digit NICs, new 12-digit NICs, and renewed passports.
+- **Two-Tier Issuer Governance & Maker-Checker**
+  - Separates Tier 1 (`STATE` / `ACCREDITED`) institutions from Tier 2 (`COMMUNITY`) issuers and enforces Maker-Checker batch states (`DRAFT` -> `APPROVED` -> `ANCHORED`).
+- **Certificate Immutability & Revocation Semantics**
+  - Issued credentials are never mutated in place; corrections follow a revoke and re-issue flow (`ACTIVE` -> `REVOKED` with `revocation_reason` and `superseded_by_cert_id`).
+- **Key Validity Windows & Append-Only Audit Logs**
+  - Signing keys are checked against `valid_from`, `valid_to`, and `revoked_at` timestamps, and `audit_logs` enforces append-only semantics via database triggers.
 
 ---
 
@@ -45,15 +45,17 @@
 
 ## Repository Structure
 
-* `packages/core/src/canonical.ts` — Canonical credential serialization and SHA-256 `payload_hash` computation.
-* `packages/core/src/merkle.ts` — Deterministic binary Merkle tree construction and proof generation/verification.
-* `packages/core/src/artifact-qr.ts` — Signed JSON/PDF credential bundle generation, `https://verify.sannasa.lk/c/<cert_id>` QR/URL metadata, and artifact URI helpers.
-* `packages/core/src/public-verifier.ts` — Public verification by certificate ID or uploaded JSON/PDF artifact, key window validation, status evaluation, and audit logging.
-* `packages/core/test/` — Deterministic unit tests for canonicalization, Merkle proofs, artifacts/QR bundles, and public verification.
-* `infra/db/schema.sql` — Baseline PostgreSQL schema, foreign keys, constraints, and immutability / append-only triggers.
-* `infra/db/verify-schema.test.ts` — Static SQL invariant checks and live PostgreSQL integration tests (`DATABASE_URL`).
-* `infra/ci/` & `.github/workflows/ci.yml` — CI workflow and workflow verification tests for type-checking, linting, unit tests, and integration checks.
-* `docker-compose.yml` — Local service definitions with `core` and `zk` profiles.
+- `packages/core/src/canonical.ts` - Canonical credential serialization and SHA-256 `payload_hash` computation.
+- `packages/core/src/merkle.ts` - Deterministic binary Merkle tree construction and proof generation/verification.
+- `packages/core/src/artifact-qr.ts` - Signed JSON/PDF credential bundle generation, `https://verify.sannasa.lk/c/<cert_id>` QR/URL metadata, and artifact URI helpers.
+- `packages/core/src/public-verifier.ts` - Public verification by certificate ID or uploaded JSON/PDF artifact, key window validation, status evaluation, and audit logging.
+- `packages/core/src/identity-commitment.ts` - Sri Lankan old (9-digit + V/X) and new (12-digit) NIC and Passport validation/normalization, plus domain-separated salted `id_commitment` derivation.
+- `packages/core/src/identity-vault.ts` - `subject_uuid` provisioning, KMS/Vault AES-256-GCM envelope encryption, blind indexing, and multi-identifier linking.
+- `packages/core/test/` - Deterministic unit tests for canonicalization, Merkle proofs, artifacts/QR bundles, public verification, identity commitments, and envelope-encrypted vault operations.
+- `infra/db/schema.sql` - Baseline PostgreSQL schema, foreign keys, constraints, and immutability / append-only triggers.
+- `infra/db/verify-schema.test.ts` - Static SQL invariant checks and live PostgreSQL integration tests (`DATABASE_URL`).
+- `infra/ci/` & `.github/workflows/ci.yml` - CI workflow and workflow verification tests for type-checking, linting, unit tests, and integration checks.
+- `docker-compose.yml` - Local service definitions with `core` and `zk` profiles.
 
 ---
 
@@ -69,12 +71,14 @@ Start the core local services (`postgres`, `minio`, `vault`) using the `core` pr
 docker compose --profile core up -d
 ```
 
-To also start the Midnight proof server when working on zero-knowledge flows (zk profile)
+To also start the Midnight proof server when working on zero-knowledge flows (`zk` profile):
+
 ```powershell
 docker compose --profile zk up -d
 ```
 
-Check service status or stop containers when finished
+Check service status or stop containers when finished:
+
 ```powershell
 docker compose ps
 docker compose down
@@ -84,7 +88,7 @@ docker compose down
 
 ```powershell
 npx tsc
-node --test dist/packages/core/test/canonical-and-merkle.test.js dist/packages/core/test/artifact-qr.test.js dist/packages/core/test/public-verifier.test.js dist/infra/db/verify-schema.test.js dist/infra/ci/verify-ci-workflow.test.js
+node --test dist/packages/core/test/canonical-and-merkle.test.js dist/packages/core/test/artifact-qr.test.js dist/packages/core/test/public-verifier.test.js dist/packages/core/test/identity-commitment.test.js dist/packages/core/test/identity-vault.test.js dist/infra/db/verify-schema.test.js dist/infra/ci/verify-ci-workflow.test.js
 ```
 
 ### Live PostgreSQL Schema Verification (Docker)
@@ -103,10 +107,10 @@ node --test dist/infra/db/verify-schema.test.js
 
 ## Roadmap
 
-1. **Cryptographic Core, Schema Baseline & Public Verifier** — Canonical hashing, Merkle trees/proofs, baseline PostgreSQL schema & triggers, signed JSON/PDF + QR bundles, public verification flow, and CI.
-2. **Identity Vault & Sri Lankan NIC / Passport Engine** — `subject_uuid` provisioning, old/new Sri Lankan NIC and Passport validation/normalization, envelope encryption, and salted `id_commitment` derivation.
-3. **Midnight Compact Contract & Cardano Anchoring** — Compact circuit witness verification and selective disclosure, local Midnight Proof Server + Lace integration, and Cardano Merkle root anchoring / issuer registry / revocation checks.
-4. **Institutional Maker-Checker, Revocation & Full Portal Hardening** — Clerk/Registrar RBAC, `DRAFT` -> `APPROVED` -> `ANCHORED` batch workflow, bulk issuance, `REVOKED` + `superseded_by_cert_id` re-issuance, Issuer/Holder/Verifier UIs, and end-to-end hardening.
+1. **Cryptographic Core, Schema Baseline & Public Verifier** - Canonical hashing, Merkle trees/proofs, baseline PostgreSQL schema & triggers, signed JSON/PDF + QR bundles, public verification flow, and CI.
+2. **Identity Vault & Sri Lankan NIC / Passport Engine** - `subject_uuid` provisioning, old/new Sri Lankan NIC and Passport validation/normalization, envelope encryption, and salted `id_commitment` derivation.
+3. **Midnight Compact Contract & Cardano Anchoring** - Compact circuit witness verification and selective disclosure, local Midnight Proof Server + Lace integration, and Cardano Merkle root anchoring / issuer registry / revocation checks.
+4. **Institutional Maker-Checker, Revocation & Full Portal Hardening** - Clerk/Registrar RBAC, `DRAFT` -> `APPROVED` -> `ANCHORED` batch workflow, bulk issuance, `REVOKED` + `superseded_by_cert_id` re-issuance, Issuer/Holder/Verifier UIs, and end-to-end hardening.
 
 ---
 
