@@ -15,6 +15,7 @@
     "packages/core/src/**/*",
     "packages/core/test/**/*",
     "infra/db/**/*.ts",
-    "infra/ci/**/*.ts"
+    "infra/ci/**/*.ts",
+    "contracts/midnight/test/**/*.ts"
   ]
 }

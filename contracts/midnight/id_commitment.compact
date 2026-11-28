@@ -1,0 +1,46 @@
+pragma language_version >= 0.14;
+
+import CompactStandardLibrary;
+
+// Public ledger state stores only the last verified commitment digest and proof counter
+export ledger last_verified_commitment: Bytes<32>;
+export ledger verification_count: Counter;
+
+// Off-chain private witnesses implemented by the client/wallet layer.
+// Never pass witness return values directly to public state without explicit disclose().
+witness get_normalized_id(): Opaque<"string">;
+witness get_subject_secret_salt(): Opaque<"string">;
+
+// Computes domain-separated commitment hash inside the circuit.
+circuit compute_commitment(
+  normalized_id: Opaque<"string">,
+  salt: Opaque<"string">
+): Bytes<32> {
+  const domain = pad(32, "sannasa:id_commitment:v1");
+  return persistent_hash<Vector<3, Bytes<32>>>([
+    domain,
+    transient_hash<Opaque<"string">>(normalized_id),
+    transient_hash<Opaque<"string">>(salt)
+  ]);
+}
+
+// Verifies private witness ownership of (normalized_id, subject_secret_salt)
+// against expected_commitment and discloses only a boolean verification flag +
+// the public commitment digest.
+export circuit verify_id_commitment(
+  expected_commitment: Bytes<32>
+): Boolean {
+  const private_id = get_normalized_id();
+  const private_salt = get_subject_secret_salt();
+
+  const derived = compute_commitment(private_id, private_salt);
+  assert(derived == expected_commitment, "id_commitment witness check failed");
+
+  const public_commitment = disclose(expected_commitment);
+  const verified = disclose(true);
+
+  last_verified_commitment = public_commitment;
+  verification_count.increment(1);
+
+  return verified;
+}

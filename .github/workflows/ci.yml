@@ -88,3 +88,17 @@ jobs:
           else
             echo "Midnight circuit directory not added yet; skipping circuit compilation step."
           fi
+
+      - name: Run Midnight witness fixture tests
+        run: |
+          npx tsc
+          node --test dist/contracts/midnight/test/id-commitment-circuit.test.js
+
+      - name: Compile Midnight Compact circuit (if compactc available)
+        run: |
+          if command -v compactc >/dev/null 2>&1; then
+            mkdir -p contracts/midnight/artifacts
+            compactc contracts/midnight/id_commitment.compact contracts/midnight/artifacts
+          else
+            echo "compactc not installed on this runner; skipping binary compile step"
+          fi
