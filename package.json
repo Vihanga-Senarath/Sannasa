@@ -20,6 +20,10 @@
   "homepage": "https://github.com/Vihanga-Senarath/Sannasa#readme",
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
     "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
   }
 }
