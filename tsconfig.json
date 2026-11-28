@@ -11,5 +11,10 @@
     "outDir": "dist",
     "rootDir": "."
   },
-  "include": ["packages/core/src/**/*", "packages/core/test/**/*"]
+  "include": [
+    "packages/core/src/**/*",
+    "packages/core/test/**/*",
+    "infra/db/**/*.ts",
+    "infra/ci/**/*.ts"
+  ]
 }
