@@ -66,7 +66,7 @@ describe("RBAC, Maker-Checker Batch State Machine & Revocation Invariants", () =
           items: [
             {
               subjectUuid: "subj-101",
-              credentialType: "NATIONAL_EXAM_RESULT", // Tier 1 type
+              credentialType: "NATIONAL_EXAM_RESULT",
               payloadHash: "sha256:abc",
               idCommitment: "commit:101",
             },
@@ -80,6 +80,45 @@ describe("RBAC, Maker-Checker Batch State Machine & Revocation Invariants", () =
       audits.some((a: AuditLogEntry) => a.action === "BATCH_CREATE_DENIED"),
       true,
     );
+  });
+
+  it("supports valid Tier 2 (COMMUNITY) batch drafting, approval, and anchoring across institutions", () => {
+    const draft = service.createDraftBatch(clerkCommunity, {
+      institutionId: communityInstitution.id,
+      items: [
+        {
+          subjectUuid: "subj-comm-1",
+          credentialType: "WORKSHOP_BADGE",
+          payloadHash: "sha256:comm-1",
+          idCommitment: "commit:comm-1",
+        },
+      ],
+    });
+
+    assert.throws(
+      () => service.approveBatch(registrarState, draft.id),
+      DomainError,
+    );
+
+    assert.throws(
+      () => service.approveBatch(clerkCommunity, draft.id),
+      DomainError,
+    );
+
+    const approved = service.approveBatch(registrarCommunity, draft.id);
+    assert.equal(approved.status, "APPROVED");
+
+    const { batch: anchored, certificates } = service.anchorBatch(
+      registrarCommunity,
+      draft.id,
+      {
+        merkleRoot: "root:comm-1",
+        cardanoTxHash: "tx:comm-1",
+      },
+    );
+    assert.equal(anchored.status, "ANCHORED");
+    assert.equal(certificates.length, 1);
+    assert.equal(certificates[0].status, "ACTIVE");
   });
 
   it("enforces Clerk vs Registrar RBAC and blocks Clerk self-approval", () => {
@@ -253,7 +292,6 @@ describe("RBAC, Maker-Checker Batch State Machine & Revocation Invariants", () =
     assert.equal(replacementCert.status, "ACTIVE");
     assert.equal(replacementCert.payloadHash, "sha256:v2");
 
-    // Cannot revoke an already REVOKED certificate again
     assert.throws(
       () =>
         service.revokeCertificate(
