@@ -13,11 +13,11 @@
 - **Immutable Internal Subject ID (`subject_uuid`)**
   - Primary identity records bind to an internal `subject_uuid` rather than a NIC or Passport number, supporting transitions across old 9-digit NICs, new 12-digit NICs, and renewed passports.
 - **Two-Tier Issuer Governance & Maker-Checker**
-  - Separates Tier 1 (`STATE` / `ACCREDITED`) institutions from Tier 2 (`COMMUNITY`) issuers and enforces Maker-Checker batch states (`DRAFT` -> `APPROVED` -> `ANCHORED`).
+  - Separates Tier 1 (`STATE` / `ACCREDITED`) institutions from Tier 2 (`COMMUNITY`) issuers, enforces Clerk vs. Registrar RBAC (blocking self-approval), and manages Maker-Checker batch states (`DRAFT` -> `APPROVED` -> `ANCHORED`).
 - **Certificate Immutability & Revocation Semantics**
   - Issued credentials are never mutated in place; corrections follow a revoke and re-issue flow (`ACTIVE` -> `REVOKED` with `revocation_reason` and `superseded_by_cert_id`).
 - **Key Validity Windows & Append-Only Audit Logs**
-  - Signing keys are checked against `valid_from`, `valid_to`, and `revoked_at` timestamps, and `audit_logs` enforces append-only semantics via database triggers.
+  - Signing keys are checked against `valid_from`, `valid_to`, and `revoked_at` timestamps, and `audit_logs` enforces append-only semantics via database triggers and repository invariants.
 
 ---
 
@@ -45,16 +45,22 @@
 
 ## Repository Structure
 
+- `contracts/midnight/` - Midnight Compact smart contract (`id_commitment.compact`) for private witness verification and selective disclosure, plus deterministic witness fixture tests.
 - `packages/core/src/canonical.ts` - Canonical credential serialization and SHA-256 `payload_hash` computation.
 - `packages/core/src/merkle.ts` - Deterministic binary Merkle tree construction and proof generation/verification.
 - `packages/core/src/artifact-qr.ts` - Signed JSON/PDF credential bundle generation, `https://verify.sannasa.lk/c/<cert_id>` QR/URL metadata, and artifact URI helpers.
 - `packages/core/src/public-verifier.ts` - Public verification by certificate ID or uploaded JSON/PDF artifact, key window validation, status evaluation, and audit logging.
 - `packages/core/src/identity-commitment.ts` - Sri Lankan old (9-digit + V/X) and new (12-digit) NIC and Passport validation/normalization, plus domain-separated salted `id_commitment` derivation.
 - `packages/core/src/identity-vault.ts` - `subject_uuid` provisioning, KMS/Vault AES-256-GCM envelope encryption, blind indexing, and multi-identifier linking.
-- `packages/core/test/` - Deterministic unit tests for canonicalization, Merkle proofs, artifacts/QR bundles, public verification, identity commitments, and envelope-encrypted vault operations.
+- `packages/core/src/governance-service.ts` - Clerk vs. Registrar RBAC, Tier 1 (`STATE` / `ACCREDITED`) vs. Tier 2 (`COMMUNITY`) issuer boundaries, Maker-Checker batch state machine (`DRAFT` -> `APPROVED` -> `ANCHORED`), certificate immutability guards, `REVOKED` + `superseded_by_cert_id` re-issuance, and append-only `audit_logs`.
+- `packages/core/src/governance-persistence.ts` - PostgreSQL repository and HTTP error/action dispatcher for governance batches, certificates, and audit logs.
+- `packages/core/test/` - Deterministic unit tests for canonicalization, Merkle proofs, artifacts/QR bundles, public verification, identity commitments, envelope-encrypted vault operations, and RBAC/Maker-Checker/revocation invariants.
+- `packages/midnight-client/` - Lace (`window.midnight.mnLace`), `@meshsdk/midnight-setup`, and Midnight.js client wrapper with user consent checks, deterministic offline mock adapter, and proof-server integration tests.
+- `packages/cardano-anchor/` - Cardano trust anchor client, MeshJS and Lucid Evolution adapters, domain-separated Merkle proof checks, issuer key validity windows, batch root anchoring, and revocation checks.
+- `scripts/verify-compact.mjs` - Script to compile the Compact contract when `compactc`/`compact` is installed and run compiled test suites.
 - `infra/db/schema.sql` - Baseline PostgreSQL schema, foreign keys, constraints, and immutability / append-only triggers.
 - `infra/db/verify-schema.test.ts` - Static SQL invariant checks and live PostgreSQL integration tests (`DATABASE_URL`).
-- `infra/ci/` & `.github/workflows/ci.yml` - CI workflow and workflow verification tests for type-checking, linting, unit tests, and integration checks.
+- `infra/ci/` & `.github/workflows/ci.yml` - CI workflow and workflow verification tests for type-checking, linting, unit tests, circuit checks, and integration checks.
 - `docker-compose.yml` - Local service definitions with `core` and `zk` profiles.
 
 ---
@@ -88,7 +94,20 @@ docker compose down
 
 ```powershell
 npx tsc
-node --test dist/packages/core/test/canonical-and-merkle.test.js dist/packages/core/test/artifact-qr.test.js dist/packages/core/test/public-verifier.test.js dist/packages/core/test/identity-commitment.test.js dist/packages/core/test/identity-vault.test.js dist/infra/db/verify-schema.test.js dist/infra/ci/verify-ci-workflow.test.js
+node --test `
+  dist/packages/core/test/canonical-and-merkle.test.js `
+  dist/packages/core/test/artifact-qr.test.js `
+  dist/packages/core/test/public-verifier.test.js `
+  dist/packages/core/test/identity-commitment.test.js `
+  dist/packages/core/test/identity-vault.test.js `
+  dist/packages/core/test/rbac-maker-checker-revocation.test.js `
+  dist/contracts/midnight/test/id-commitment-circuit.test.js `
+  dist/packages/midnight-client/test/midnight-client.test.js `
+  dist/packages/midnight-client/test/midnight-proof-server.integration.test.js `
+  dist/packages/cardano-anchor/test/cardano-anchor.test.js `
+  dist/packages/cardano-anchor/test/cardano-testnet.integration.test.js `
+  dist/infra/db/verify-schema.test.js `
+  dist/infra/ci/verify-ci-workflow.test.js
 ```
 
 ### Live PostgreSQL Schema Verification (Docker)
