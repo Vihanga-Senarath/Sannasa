@@ -50,7 +50,10 @@ jobs:
             dist/packages/core/test/artifact-qr.test.js \
             dist/packages/core/test/public-verifier.test.js \
             dist/infra/db/verify-schema.test.js \
-            dist/infra/ci/verify-ci-workflow.test.js
+            dist/infra/ci/verify-ci-workflow.test.js \
+            dist/contracts/midnight/test/id-commitment-circuit.test.js \
+            dist/packages/midnight-client/test/midnight-client.test.js \
+            dist/packages/cardano-anchor/test/cardano-anchor.test.js
 
   circuit-and-integration-checks:
     name: Circuit & Integration Checks
@@ -72,7 +75,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run circuit & integration checks
+      - name: Run schema & circuit directory checks
         run: |
           npx tsc
           if [ -n "${DATABASE_URL:-}" ]; then
@@ -89,16 +92,20 @@ jobs:
             echo "Midnight circuit directory not added yet; skipping circuit compilation step."
           fi
 
-      - name: Run Midnight witness fixture tests
+      - name: Compile Compact circuit (if available) & run Midnight witness tests
         run: |
-          npx tsc
-          node --test dist/contracts/midnight/test/id-commitment-circuit.test.js
-
-      - name: Compile Midnight Compact circuit (if compactc available)
-        run: |
-          if command -v compactc >/dev/null 2>&1; then
-            mkdir -p contracts/midnight/artifacts
-            compactc contracts/midnight/id_commitment.compact contracts/midnight/artifacts
+          if [ -f "scripts/verify-compact.mjs" ]; then
+            node scripts/verify-compact.mjs
           else
-            echo "compactc not installed on this runner; skipping binary compile step"
+            npx tsc
+            node --test dist/contracts/midnight/test/id-commitment-circuit.test.js
           fi
+
+      - name: Run Midnight & Cardano integration tests
+        run: |
+          node --test \
+            dist/packages/midnight-client/test/midnight-proof-server.integration.test.js \
+            dist/packages/cardano-anchor/test/cardano-testnet.integration.test.js
+
+      - name: Validate Docker Compose zk profile
+        run: docker compose --profile zk config --services
