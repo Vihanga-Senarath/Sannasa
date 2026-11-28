@@ -65,20 +65,20 @@ export interface AuditLogEntry {
 }
 
 export class DomainError extends Error {
-  constructor(
-    public readonly code: string,
-    message: string,
-  ) {
+  public readonly code: string;
+
+  constructor(code: string, message: string) {
     super(message);
     this.name = "DomainError";
+    this.code = code;
   }
 }
 
 export class IssuanceGovernanceService {
-  private institutions = new Map<string, Institution>();
-  private batches = new Map<string, IssuanceBatch>();
-  private certificates = new Map<string, Certificate>();
-  private auditLogs: AuditLogEntry[] = [];
+  private readonly institutions = new Map<string, Institution>();
+  private readonly batches = new Map<string, IssuanceBatch>();
+  private readonly certificates = new Map<string, Certificate>();
+  private readonly auditLogs: AuditLogEntry[] = [];
 
   private appendAudit(
     actor: Actor,
@@ -125,8 +125,14 @@ export class IssuanceGovernanceService {
         );
       }
     }
-    this.institutions.set(inst.id, { ...inst });
-    return inst;
+    this.institutions.set(inst.id, {
+      ...inst,
+      allowedCredentialTypes: [...inst.allowedCredentialTypes],
+    });
+    return {
+      ...inst,
+      allowedCredentialTypes: [...inst.allowedCredentialTypes],
+    };
   }
 
   public createDraftBatch(
@@ -187,7 +193,7 @@ export class IssuanceGovernanceService {
     this.appendAudit(actor, "BATCH_DRAFT_CREATED", "BATCH", batch.id, {
       itemCount: batch.items.length,
     });
-    return { ...batch };
+    return { ...batch, items: batch.items.map((i) => ({ ...i })) };
   }
 
   public approveBatch(actor: Actor, batchId: string): IssuanceBatch {
@@ -236,7 +242,7 @@ export class IssuanceGovernanceService {
       approvedBy: actor.id,
     });
 
-    return { ...batch };
+    return { ...batch, items: batch.items.map((i) => ({ ...i })) };
   }
 
   public anchorBatch(
@@ -298,10 +304,14 @@ export class IssuanceGovernanceService {
 
     this.appendAudit(actor, "BATCH_ANCHORED", "BATCH", batch.id, {
       cardanoTxHash: anchor.cardanoTxHash,
+      midnightTxHash: anchor.midnightTxHash,
       certificateIds: issuedCerts.map((c) => c.id),
     });
 
-    return { batch: { ...batch }, certificates: issuedCerts };
+    return {
+      batch: { ...batch, items: batch.items.map((i) => ({ ...i })) },
+      certificates: issuedCerts,
+    };
   }
 
   public mutateCertificateInPlace(
@@ -388,11 +398,7 @@ export class IssuanceGovernanceService {
       throw new DomainError("NOT_FOUND", "Original certificate not found");
     }
 
-    const revokedCert = this.revokeCertificate(
-      actor,
-      originalCertId,
-      params.revocationReason,
-    );
+    this.revokeCertificate(actor, originalCertId, params.revocationReason);
 
     const replacementCert: Certificate = {
       id: randomUUID(),
