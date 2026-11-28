@@ -1,0 +1,38 @@
+{
+  "valid_cases": [
+    {
+      "name": "valid_new_nic_commitment",
+      "normalized_id": "200012345678",
+      "subject_secret_salt": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    },
+    {
+      "name": "valid_old_nic_commitment",
+      "normalized_id": "851234567V",
+      "subject_secret_salt": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+    }
+  ],
+  "invalid_cases": [
+    {
+      "name": "wrong_id_same_salt",
+      "normalized_id": "200012345678",
+      "witness_id": "200012345679",
+      "witness_salt": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "reason": "tampered_normalized_id"
+    },
+    {
+      "name": "wrong_salt_same_id",
+      "normalized_id": "200012345678",
+      "witness_id": "200012345678",
+      "witness_salt": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "reason": "tampered_subject_secret_salt"
+    },
+    {
+      "name": "mismatched_expected_commitment",
+      "normalized_id": "200012345678",
+      "witness_id": "200012345678",
+      "witness_salt": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "override_expected_commitment_hex": "0000000000000000000000000000000000000000000000000000000000000000",
+      "reason": "commitment_mismatch"
+    }
+  ]
+}
